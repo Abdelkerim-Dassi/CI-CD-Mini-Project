@@ -1,0 +1,5 @@
+# Application Configuration
+server:
+  port: 8080
+app:
+  message: "CI/CD Pipeline Test: Service is Up and Running with Java 21 and YAML!"

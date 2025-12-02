@@ -1,0 +1,72 @@
+# Define the stages of the pipeline
+stages:
+  - compile
+  - test
+  - build
+
+# Define common variables
+variables:
+  # Use batch mode for Maven to suppress interactive prompts
+  MAVEN_CLI_OPTS: "--batch-mode"
+  # Skip tests during compile and package phases to run them in a dedicated 'test' stage
+  MAVEN_OPTS: "-Dmaven.repo.local=.m2/repository"
+
+# Cache Maven dependencies to speed up subsequent pipeline runs
+cache:
+  key: ${CI_COMMIT_REF_SLUG}
+  paths:
+    - .m2/repository
+
+# Use a standard Maven image with Java 17, as specified in the pom.xml
+image: maven:3.9-eclipse-temurin-21
+
+# ----------------------------------------------------------------------
+# 1. COMPILE Stage
+# ----------------------------------------------------------------------
+compile_job:
+  stage: compile
+  script:
+    # Use 'validate' goal to download dependencies and check project structure
+    - echo "Starting Compile Stage..."
+    - mvn $MAVEN_CLI_OPTS validate
+    # Use 'compile' goal to compile the source code
+    - mvn $MAVEN_CLI_OPTS compile -DskipTests
+  # Artifacts are not strictly necessary for compile, but can be used for debugging
+  # artifacts:
+  #   paths:
+  #     - target/classes
+  #   expire_in: 1 day
+
+# ----------------------------------------------------------------------
+# 2. TEST Stage
+# ----------------------------------------------------------------------
+test_job:
+  stage: test
+  script:
+    # Run unit tests using the 'test' goal
+    - echo "Starting Test Stage..."
+    - mvn $MAVEN_CLI_OPTS test
+  # Collect test reports for display in GitLab's UI
+  artifacts:
+    when: always
+    reports:
+      junit:
+        - target/surefire-reports/TEST-*.xml
+    paths:
+      - target/surefire-reports
+    expire_in: 1 week
+
+# ----------------------------------------------------------------------
+# 3. BUILD Stage (Packaging the application)
+# ----------------------------------------------------------------------
+build_job:
+  stage: build
+  script:
+    # Use 'package' goal to create the final JAR file
+    - echo "Starting Build/Package Stage..."
+    - mvn $MAVEN_CLI_OPTS package -DskipTests
+  # Save the resulting JAR file as a pipeline artifact
+  artifacts:
+    paths:
+      - target/*.jar
+    expire_in: 1 week
